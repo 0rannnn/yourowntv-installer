@@ -588,12 +588,32 @@ final class Kit implements WebServer.Handler {
         progress = 85;
         stepTo("מפעיל מחדש את מסך הבית");
         sh(VOLUME_WATCHER, 20_000, 1);
+        applyDeviceKind();
         restartHome();
         backInFront();
         progress = 98;
     }
 
     /** Starts (or restarts) the volume watcher; false when this TV's ADB does not answer. */
+    /** The installer's "What are we installing on?" (kit_ui device_kind) to Settings.Global, for the launcher. */
+    void applyDeviceKind() {
+        String kind = context.getSharedPreferences("kit_ui", Context.MODE_PRIVATE).getString("device_kind", null);
+        if (!"projector".equals(kind) && !"tv".equals(kind)) return;
+        try {
+            sh("settings put global tvhome_device_type " + kind, 10_000, 1);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The quick panel's Restart (RemoteReceiver): the whole TV, through its own ADB. */
+    void reboot() {
+        try {
+            if (!connectNow()) return;
+            sh("svc power reboot || reboot", 15_000, 1);
+        } catch (Exception ignored) {
+        }
+    }
+
     boolean startVolumeWatcher() {
         try {
             if (!connectNow()) return false;
@@ -847,6 +867,7 @@ final class Kit implements WebServer.Handler {
             restartHome();
             backInFront();
             sh(VOLUME_WATCHER, 20_000, 1);   // holding a volume key repeats quickly (the launcher's VolumeHold)
+            applyDeviceKind();
         }
         progress = 92;
 

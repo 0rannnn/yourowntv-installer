@@ -68,6 +68,7 @@
             <intent-filter>
                 <action android:name="com.gathin.kit.action.REMOTE_ON" />
                 <action android:name="com.gathin.kit.action.REPORT" />
+                <action android:name="com.gathin.kit.action.REBOOT" />
             </intent-filter>
         </receiver>
         <service

@@ -81,7 +81,10 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             if (autoLeft <= 0 || kit.running || kit.done || isFinishing()) return;
-            status.setText("התקנה מלאה בעוד " + autoLeft + "…  (למטה: עדכון ששומר הכול, או הסרה)");
+            String on = "projector".equals(deviceKind()) ? "מקרן" : "טלוויזיה";
+            status.setText(launcherInstalled()
+                    ? "התקנה מלאה על " + on + " בעוד " + autoLeft + "…  (למטה: עדכון ששומר הכול, או הסרה)"
+                    : "מתקינים על " + on + " · ההתקנה מתחילה בעוד " + autoLeft + "…  (אפשר לבחור למעלה)");
             if (--autoLeft == 0) {
                 if (lastOnline == -2) {
                     // The version online isn't known yet: wait for it, a TV that is up to date installs nothing.
@@ -117,6 +120,117 @@ public class MainActivity extends Activity {
     }
 
     /** Whether our launcher is on this TV already (then opening this app updates it, after a short countdown). */
+    // ---- what we install on (Oran, 2026-12-04) ------------------------------------------------------------
+
+    private View kindTv, kindProjector;
+
+    /** "projector" or "tv": the last choice here, else what the TV looks like (a projector has a keystone screen). */
+    private String deviceKind() {
+        String chosen = getSharedPreferences("kit_ui", MODE_PRIVATE).getString("device_kind", null);
+        if (chosen != null) return chosen;
+        String set = android.provider.Settings.Global.getString(getContentResolver(), "tvhome_device_type");
+        if ("projector".equals(set) || "tv".equals(set)) return set;
+        boolean keystone = getPackageManager().resolveActivity(
+                new Intent("com.fengmi.projector.imaging.action.START_KEYSTONE"), 0) != null;
+        String model = (android.os.Build.MODEL + " " + android.os.Build.PRODUCT).toLowerCase(java.util.Locale.ROOT);
+        return keystone || model.contains("proj") ? "projector" : "tv";
+    }
+
+    /**
+     * "What are we installing on?" with a TV and a projector to pick, before the install starts: a projector gets the
+     * keystone tools in the quick panel (the keystone screen and its presets), a TV does not. Kept in kit_ui
+     * device_kind and written to Settings.Global tvhome_device_type, which the launcher reads (Kit.applyDeviceKind).
+     */
+    private void addKindChoice(LinearLayout root) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        // The app has no RTL support switched on, so the Hebrew reading order is laid out by hand, left to right:
+        // projector, TV, then the question at the right where the eye starts.
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        row.setClipChildren(false);
+        kindProjector = kindChip(row, "מקרן", R.drawable.ic_kind_projector, "projector");
+        kindTv = kindChip(row, "טלוויזיה", R.drawable.ic_kind_tv, "tv");
+        TextView question = line("על מה מתקינים?", 19, Color.WHITE, true);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        qlp.leftMargin = px(10);
+        row.addView(question, qlp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(14);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(row, lp);
+        showKind(deviceKind());
+    }
+
+    private View kindChip(LinearLayout row, String label, int icon, String kind) {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(px(18), px(8), px(18), px(8));
+        chip.setFocusable(true);
+        chip.setClickable(true);
+        // Hebrew: the icon reads first, on the right of the word.
+        TextView text = line(label, 18, Color.WHITE, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.rightMargin = px(10);
+        chip.addView(text, tlp);
+        android.widget.ImageView image = new android.widget.ImageView(this);
+        image.setImageResource(icon);
+        chip.addView(image, new LinearLayout.LayoutParams(px(30), px(30)));
+        chip.setTag(kind);
+        chip.setOnFocusChangeListener((v, focused) -> {
+            v.animate().scaleX(focused ? 1.06f : 1f).scaleY(focused ? 1.06f : 1f).setDuration(150).start();
+            paintKind(v);
+        });
+        chip.setOnClickListener(v -> {
+            getSharedPreferences("kit_ui", MODE_PRIVATE).edit().putString("device_kind", kind).apply();
+            showKind(kind);
+            // A choice made by hand: the install waits for the button, it doesn't start by itself.
+            autoLeft = 0;
+            handler.removeCallbacks(countdown);
+            status.setTextColor(0xFFC9CDD6);
+            status.setText(("projector".equals(kind) ? "מקרן" : "טלוויזיה") + " נבחר. ללחוץ \"התקן עכשיו\" להתחלה.");
+            go.requestFocus();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = px(14);
+        row.addView(chip, lp);
+        return chip;
+    }
+
+    private void showKind(String kind) {
+        if (kindTv == null) return;
+        kindTv.setSelected("tv".equals(kind));
+        kindProjector.setSelected("projector".equals(kind));
+        paintKind(kindTv);
+        paintKind(kindProjector);
+        try {
+            android.provider.Settings.Global.putString(getContentResolver(), "tvhome_device_type", kind);
+        } catch (Exception notYet) {
+            // No WRITE_SECURE_SETTINGS before the TV allowed this app: the install writes it (Kit.applyDeviceKind).
+        }
+    }
+
+    /** Chosen: white with dark text and icon. Not chosen: a faint outline. Focused: a white ring. */
+    private void paintKind(View chip) {
+        boolean chosen = chip.isSelected(), focused = chip.hasFocus() || chip.isFocused();
+        GradientDrawable bg = pill(chosen ? 0xFFFFFFFF : 0x1AFFFFFF);
+        if (!chosen) bg.setStroke(px(2), focused ? Color.WHITE : 0x40FFFFFF);
+        else if (focused) bg.setStroke(px(3), 0xFF0A84FF);
+        chip.setBackground(bg);
+        int color = chosen ? 0xFF101218 : Color.WHITE;
+        LinearLayout c = (LinearLayout) chip;
+        for (int i = 0; i < c.getChildCount(); i++) {
+            View v = c.getChildAt(i);
+            if (v instanceof android.widget.ImageView) ((android.widget.ImageView) v).setColorFilter(color);
+            else if (v instanceof TextView) ((TextView) v).setTextColor(color);
+        }
+    }
+
     private boolean launcherInstalled() {
         try {
             getPackageManager().getPackageInfo("com.gathin.tvhome", 0);
@@ -170,6 +284,7 @@ public class MainActivity extends Activity {
         cardsLp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(cards, cardsLp);
         versionCards = cards;
+        addKindChoice(root);
 
         // The three buttons side by side (Install, Update, Remove): one row, so the bar and the words fit under them.
         LinearLayout buttons = new LinearLayout(this);
@@ -368,6 +483,8 @@ public class MainActivity extends Activity {
             closeCountdown("✓ הערכה הותקנה");
             return;
         }
+        // A look at the screen as it opens, nothing starting by itself (adb shell am start ... --ez show_choice true).
+        if (getIntent().getBooleanExtra("show_choice", false)) return;
         if (getIntent().getBooleanExtra("show_steps", false)) {
             show(pairing);
             markSteps();
@@ -407,10 +524,9 @@ public class MainActivity extends Activity {
                 autoLeft = 6;
                 handler.post(countdown);
             } else {
-                status.setText("ההתקנה מתחילה מעצמה…");
-                handler.postDelayed(() -> {
-                    if (!kit.running && !kit.done && !isFinishing()) pressed();
-                }, 700);
+                // A few seconds to change what we install on (the choice above); then it starts by itself.
+                autoLeft = 5;
+                handler.post(countdown);
             }
         }
     }

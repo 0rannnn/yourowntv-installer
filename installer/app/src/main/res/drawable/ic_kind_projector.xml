@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "What are we installing on?": a projector, its lens and the light coming out of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M4,8h16a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2H4a2,2 0,0 1,-2 -2v-7a2,2 0,0 1,2 -2zM16,10.2a3.3,3.3 0,1 0,0.001 0zM16,12a1.5,1.5 0,1 0,0.001 0zM4.8,11h5.4v1.3H4.8zM4.8,13.8h5.4v1.3H4.8z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M5,19h2.2v1.6H5zM16.8,19H19v1.6h-2.2z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:pathData="M16,2.6v3M12.6,3.6l1.2,2.4M19.4,3.6l-1.2,2.4" />
+</vector>
