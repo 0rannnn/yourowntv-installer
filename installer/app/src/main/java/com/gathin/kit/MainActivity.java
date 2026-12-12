@@ -543,9 +543,9 @@ public class MainActivity extends Activity {
         int mine = Kit.installedVersion(this, getPackageName());
         int onTv = Kit.installedVersion(this, "com.gathin.tvhome");
         boolean installed = launcherInstalled();
-        setCard(onTvCard, onTv >= 0 ? String.valueOf(onTv) : installed ? "ישנה" : "—",
+        setCard(onTvCard, onTv >= 0 ? Kit.label(onTv) : installed ? "ישנה" : "—",
                 onTv >= 0 ? "גרסה" : installed ? "לפני מספור הגרסאות" : "לא מותקן", 0xFF1B1E27, Color.WHITE);
-        setCard(onlineCard, online > 0 ? String.valueOf(online) : online == -2 ? "…" : "?",
+        setCard(onlineCard, online > 0 ? Kit.label(online) : online == -2 ? "…" : "?",
                 online > 0 ? "גרסה" : online == -2 ? "בודק" : "אין חיבור לאינטרנט", 0xFF1B1E27, Color.WHITE);
         int target = Math.max(online, mine);
         if (online == -2) {
@@ -553,11 +553,11 @@ public class MainActivity extends Activity {
         } else if (target <= 0) {
             setCard(targetCard, "?", "לא ידוע", 0xFF1B1E27, 0xFF9AA0AD);
         } else if (!installed) {
-            setCard(targetCard, String.valueOf(target), "תותקן גרסה", 0xFF0A60D6, Color.WHITE);
+            setCard(targetCard, Kit.label(target), "תותקן גרסה", 0xFF0A60D6, Color.WHITE);
         } else if (onTv >= target) {
             setCard(targetCard, "✓", "מעודכן לגרסה האחרונה", 0xFF1E7F3C, Color.WHITE);
         } else {
-            setCard(targetCard, String.valueOf(target), "אפשר לעדכן לגרסה", 0xFF0A60D6, Color.WHITE);
+            setCard(targetCard, Kit.label(target), "אפשר לעדכן לגרסה", 0xFF0A60D6, Color.WHITE);
         }
     }
 
@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
         TextView heading = line("לא צריך לעדכן", 26, Color.WHITE, true);
         heading.setGravity(Gravity.CENTER);
         card.addView(heading);
-        TextView note = line("הטלוויזיה כבר על הגרסה הכי חדשה" + (version > 0 ? " (" + version + ")" : "") + ".\nאין מה להתקין מחדש.",
+        TextView note = line("הטלוויזיה כבר על הגרסה הכי חדשה" + (version > 0 ? " (" + Kit.label(version) + ")" : "") + ".\nאין מה להתקין מחדש.",
                 17, 0xFFC9CDD6, false);
         note.setGravity(Gravity.CENTER);
         card.addView(note);

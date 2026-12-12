@@ -2,26 +2,29 @@ plugins {
     id 'com.android.application'
 }
 
-// The pack's version, one number for the launcher and the setup app (and version.json online): every commit of
-// phone-kit and wallpaper-editor plus the launcher's own commits since the original project (origin/main..HEAD).
-// It only goes up, so "install -r" always takes the newer build. Without git (or those folders) it stays 1 / 1.0.
-def packVersion = {
-    try {
-        def count = { File dir, String range ->
+// The V line (Oran, 2026-12-12): one version for the launcher and the setup app (com.gathin.kit), signed with this PC's
+// key. Every commit is one step: the launcher's after V1_START (the first of them is V1.0) plus the setup app's after
+// KIT_START (the first of them counts 0, too), in yourowntv-launcher and yourowntv-installer side by side. V1.0, V1.1 ... V1.9, then V2.0 (ten steps per
+// whole number); versionCode 1000 + step, above every pack number of the old line (up to 102). Both build.gradle files
+// count the same way, so the two apps always carry the same number. Without git (or the other folder) a part counts 0.
+def V1_START = 'c25842b6'
+def KIT_START = '9c63b91'
+def vStep = {
+    def count = { File dir, String range ->
+        try {
             def p = ['git', '-C', dir.path, 'rev-list', '--count', range].execute()
             def out = p.text.trim()
             p.waitFor()
-            if (p.exitValue() != 0) throw new GradleException('git ' + dir)
-            out.toInteger()
+            return p.exitValue() == 0 ? out.toInteger() : 0
+        } catch (Exception ignored) {
+            return 0
         }
-        File workspace = rootDir.parentFile.parentFile
-        File launcherRepo = new File(workspace, 'cleanyourtv')
-        return count(launcherRepo, 'origin/main..HEAD') + count(new File(workspace, 'phone-kit'), 'HEAD') +
-                count(new File(workspace, 'wallpaper-editor'), 'HEAD')
-    } catch (Exception ignored) {
-        return null
     }
+    File workspace = rootDir.parentFile.parentFile
+    return Math.max(0, count(new File(workspace, 'yourowntv-launcher'), V1_START + '..HEAD') - 1) +
+            Math.max(0, count(new File(workspace, 'yourowntv-installer'), KIT_START + '..HEAD') - 1)
 }()
+def vName = 'V' + (1 + vStep.intdiv(10)) + '.' + (vStep % 10)
 
 android {
     namespace 'com.gathin.kit'
@@ -32,8 +35,8 @@ android {
         // Wireless debugging with a pairing code is Android 11 (API 30) and later.
         minSdk 30
         targetSdk 34
-        versionCode packVersion ?: 1
-        versionName packVersion != null ? String.valueOf(packVersion) : '1.0'
+        versionCode 1000 + vStep
+        versionName vName
         // TVs are ARM: the x86 copies of the native libraries were 1.9 MB of download for nothing.
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'

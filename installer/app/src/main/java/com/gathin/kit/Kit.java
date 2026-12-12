@@ -266,7 +266,7 @@ final class Kit implements WebServer.Handler {
     int onlineVersion() {
         for (String s : sites()) {
             try {
-                return new JSONObject(new String(fetch(s + "/version.json", 8_000), StandardCharsets.UTF_8)).optInt("version", 0);
+                return onlineCode(new JSONObject(new String(fetch(s + "/version.json", 8_000), StandardCharsets.UTF_8)));
             } catch (Exception tryNext) {
                 // this host is not answering: the next one
             }
@@ -274,14 +274,32 @@ final class Kit implements WebServer.Handler {
         return -1;
     }
 
-    /** The version of a package on this TV when it is a pack number ("75"), else -1 (not installed, or older builds). */
+    /**
+     * The version of a package on this TV: from V1.0 on (2026-12-12) its versionCode, 1000 + the step (V1.0 = 1000,
+     * V1.1 = 1001 ... V2.0 = 1010); before that the pack number in its versionName ("102"); -1 when not installed.
+     */
     static int installedVersion(Context context, String pkg) {
         try {
-            String name = context.getPackageManager().getPackageInfo(pkg, 0).versionName;
+            android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(pkg, 0);
+            long code = info.getLongVersionCode();
+            if (code >= 1000) return (int) code;
+            String name = info.versionName;
             return name != null && name.matches("\\d+") ? Integer.parseInt(name) : -1;
         } catch (Exception e) {
             return -1;
         }
+    }
+
+    /** How a version is shown: 1001 is "V1.1", 1010 "V2.0"; an older pack number stays as it was ("102"). */
+    static String label(int version) {
+        if (version < 1000) return String.valueOf(version);
+        int step = version - 1000;
+        return "V" + (1 + step / 10) + "." + (step % 10);
+    }
+
+    /** version.json's number: "code" (1000 + step) since V1.0; "version" stays the old pack number for older installers. */
+    static int onlineCode(JSONObject online) {
+        return online.optInt("code", online.optInt("version", 0));
     }
 
     /**
@@ -308,7 +326,7 @@ final class Kit implements WebServer.Handler {
             if (want.isEmpty() || want.equalsIgnoreCase(sha256(new File(context.getApplicationInfo().sourceDir)))) return false;
             // By the version number when both have one: only a newer one replaces this app, never an older one (a
             // test build here, or a host that has not caught up yet).
-            int newest = online.optInt("version", 0), mine = installedVersion(context, context.getPackageName());
+            int newest = onlineCode(online), mine = installedVersion(context, context.getPackageName());
             if (newest > 0 && mine > 0 && mine >= newest) return false;
             status.accept("יש גרסה חדשה של המתקין, מורידה…");
             say("גרסה חדשה של המתקין מ-" + site + " (" + online.optString("built") + ")", "info");
@@ -585,6 +603,9 @@ final class Kit implements WebServer.Handler {
         step = "מתקין את הגרסה החדשה… אם קפץ חלון אישור (Play Protect), לאשר אותו בשלט";
         String result = sh("timeout 180 pm install -r -g /data/local/tmp/kit.apk; rm -f /data/local/tmp/kit.apk", 200_000, 2);
         if (!result.contains("Success")) throw new IllegalStateException("העדכון נכשל: " + result.trim());
+        progress = 72;
+        stepTo("מוסיף ערכות נושא חדשות");
+        addMissingThemes();
         progress = 85;
         stepTo("מפעיל מחדש את מסך הבית");
         sh(VOLUME_WATCHER, 20_000, 1);
@@ -592,6 +613,46 @@ final class Kit implements WebServer.Handler {
         restartHome();
         backInFront();
         progress = 98;
+    }
+
+    /**
+     * An update keeps the theme files on the TV as they are, so a theme added to this installer since the last full
+     * install never arrived (Oran, 2026-12-12). Every theme this installer carries that the TV does not have yet is
+     * added now, with the name and place from the TV's own main theme; the ones already there are not touched.
+     */
+    private void addMissingThemes() {
+        try {
+            java.util.Set<String> onTv = new java.util.HashSet<>();
+            for (String name : sh("ls -1 " + FILES + "/themes 2>/dev/null").split("\\s+")) if (!name.isEmpty()) onTv.add(name);
+            List<String> missing = new ArrayList<>();
+            for (String slot : slots()) if (!onTv.contains(slot)) missing.add(slot);
+            if (missing.isEmpty()) {
+                say("כל ערכות הנושא כבר בטלוויזיה", "ok");
+                return;
+            }
+            JSONObject o = new JSONObject().put("screensaver", true);
+            JSONObject place = null;
+            tcl = sh("getprop ro.product.brand; getprop ro.product.manufacturer").matches("(?is).*\\bTCL\\b.*");
+            try {
+                JSONObject cur = new JSONObject(sh("cat " + FILES + "/config.json"));
+                o.put("name", cur.optString("greeting_name")).put("name_he", cur.optString("greeting_name_he"))
+                        .put("screensaver", cur.optBoolean("own_screensaver", true));
+                redirect = cur.optString("stock_home_redirect", "");
+                if (cur.has("weather_lat")) {
+                    place = new JSONObject().put("lat", cur.optDouble("weather_lat")).put("lon", cur.optDouble("weather_lon"))
+                            .put("en", cur.optString("location_label")).put("he", cur.optString("location_label_he"));
+                }
+            } catch (Exception noMainTheme) {
+                // no main theme to copy from: the new themes come without a name and place
+            }
+            filesDone = 0;
+            filesTotal = 0;
+            for (String slot : missing) filesTotal += themeFiles(slot).size() + 1;
+            for (String slot : missing) pushTheme(slot, slot, o, place);
+            say("נוספו ערכות נושא: " + String.join(", ", missing), "ok");
+        } catch (Exception e) {
+            say("ערכות הנושא החדשות לא נוספו: " + e.getMessage(), "warn");
+        }
     }
 
     /** Starts (or restarts) the volume watcher; false when this TV's ADB does not answer. */
