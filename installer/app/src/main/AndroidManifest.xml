@@ -76,6 +76,7 @@
                 <action android:name="com.gathin.kit.action.REPORT" />
                 <action android:name="com.gathin.kit.action.REBOOT" />
                 <action android:name="com.gathin.kit.action.ASSISTANT" />
+                <action android:name="com.gathin.kit.action.CLEANUP" />
             </intent-filter>
         </receiver>
         <service

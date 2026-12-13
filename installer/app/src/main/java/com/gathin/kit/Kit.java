@@ -687,6 +687,26 @@ final class Kit implements WebServer.Handler {
         }
     }
 
+    /**
+     * The launcher's nightly cleanup (its NightlyCleanup, in standby with nothing playing): every app idling in the
+     * background is let go (am kill-all), and the big ones that keep themselves running are stopped. Each starts again
+     * as usual when it is opened. Home, its key helper and the volume watcher stay.
+     */
+    static final String[] IDLE_HEAVY = {
+            "com.android.vending", "com.android.tv.settings", "com.spotify.tv.android", "com.netflix.ninja",
+            "com.google.android.youtube.tv", "com.disney.disneyplus", "com.wbd.stream", "com.stremio.one",
+            "org.videolan.vlc", "com.google.android.play.games"};
+
+    void cleanup() {
+        try {
+            if (!connectNow()) return;
+            StringBuilder cmd = new StringBuilder("am kill-all");
+            for (String p : IDLE_HEAVY) cmd.append("; am force-stop ").append(p);
+            sh(cmd.toString(), 60_000, 1);
+        } catch (Exception ignored) {
+        }
+    }
+
     boolean startVolumeWatcher() {
         try {
             if (!connectNow()) return false;
