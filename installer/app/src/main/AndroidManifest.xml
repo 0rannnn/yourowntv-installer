@@ -75,6 +75,7 @@
                 <action android:name="com.gathin.kit.action.REMOTE_ON" />
                 <action android:name="com.gathin.kit.action.REPORT" />
                 <action android:name="com.gathin.kit.action.REBOOT" />
+                <action android:name="com.gathin.kit.action.ASSISTANT" />
             </intent-filter>
         </receiver>
         <service

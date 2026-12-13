@@ -10,6 +10,7 @@ import android.content.Intent;
  * com.gathin.kit.action.REPORT, the troubleshooting report (Kit.writeReport). Only on a TV that has our launcher.
  * And the quick panel's Restart: com.gathin.kit.action.REBOOT restarts the whole TV, but only when the request
  * carries a PendingIntent made by the launcher (which no other app can forge) and the launcher is signed like this app.
+ * The quick panel's Assistant toggle, com.gathin.kit.action.ASSISTANT with "on" true or false, is checked the same way.
  */
 public class RemoteReceiver extends BroadcastReceiver {
     @Override
@@ -20,7 +21,9 @@ public class RemoteReceiver extends BroadcastReceiver {
             return;
         }
         String action = intent.getAction();
-        if ("com.gathin.kit.action.REBOOT".equals(action) && !fromLauncher(context, intent)) return;
+        if (("com.gathin.kit.action.REBOOT".equals(action) || "com.gathin.kit.action.ASSISTANT".equals(action))
+                && !fromLauncher(context, intent)) return;
+        boolean on = intent.getBooleanExtra("on", true);
         PendingResult pending = goAsync();
         Context app = context.getApplicationContext();
         new Thread(() -> {
@@ -29,6 +32,7 @@ public class RemoteReceiver extends BroadcastReceiver {
                 if ("com.gathin.kit.action.REMOTE_ON".equals(action)) kit.openRemoteAdb();
                 else if ("com.gathin.kit.action.REPORT".equals(action)) kit.writeReport();
                 else if ("com.gathin.kit.action.REBOOT".equals(action)) kit.reboot();
+                else if ("com.gathin.kit.action.ASSISTANT".equals(action)) kit.setAssistant(on);
             } finally {
                 pending.finish();
             }

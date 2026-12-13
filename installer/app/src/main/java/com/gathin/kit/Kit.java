@@ -675,6 +675,18 @@ final class Kit implements WebServer.Handler {
         }
     }
 
+    /** Google Assistant (voice search, the remote's microphone button), on or off: about 90 MB while it sits idle. */
+    static final String ASSISTANT = "com.google.android.katniss";
+
+    /** The quick panel's Assistant toggle (RemoteReceiver): enabled again, or disabled for user 0 (pm enable undoes it). */
+    void setAssistant(boolean on) {
+        try {
+            if (!connectNow()) return;
+            sh(on ? "pm enable " + ASSISTANT : "pm disable-user --user 0 " + ASSISTANT, 20_000, 1);
+        } catch (Exception ignored) {
+        }
+    }
+
     boolean startVolumeWatcher() {
         try {
             if (!connectNow()) return false;
